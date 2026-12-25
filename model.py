@@ -1,0 +1,52 @@
+"""Train in memory. The same held-out rows stay out of the app model."""
+import json
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import classification_report
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+
+from dataset import clean, load
+
+THRESHOLD = 0.50
+
+
+def train():
+    data = load()
+    train_rows, test = train_test_split(data, test_size=0.25, random_state=42,
+                                        stratify=data.label)
+    model = make_pipeline(TfidfVectorizer(), LogisticRegression(class_weight="balanced"))
+    model.fit(train_rows.text, train_rows.label)
+    return model, train_rows, test
+
+
+def predict(model, title):
+    vectorizer, classifier = model.steps[0][1], model.steps[1][1]
+    row = vectorizer.transform([clean(title)])
+    probabilities = classifier.predict_proba(row)[0]
+    best = probabilities.argmax()
+    score = float(probabilities[best])
+    # Each present word adds its TF-IDF value times its class coefficient.
+    names = vectorizer.get_feature_names_out()
+    weights = classifier.coef_[best]
+    contributions = [(value * weights[i], str(names[i]))
+                     for i, value in zip(row.indices, row.data) if weights[i] > 0]
+    words = [word for _, word in sorted(contributions, reverse=True)[:3]]
+    accept = row.nnz > 0 and score >= THRESHOLD
+    return {"label": str(classifier.classes_[best]) if accept else None,
+            "confidence": score, "supporting_words": words if accept else []}
+
+
+def evaluate():
+    model, rows, test = train()
+    report = classification_report(test.label, model.predict(test.text),
+                                   output_dict=True, zero_division=0)
+    accepted = [p["label"] == y for title, y in zip(test.text, test.label)
+                if (p := predict(model, title))["label"] is not None]
+    return dict(train=len(rows), test=len(test), before_review=report,
+                threshold=THRESHOLD, accepted=len(accepted), correct=sum(accepted))
+
+
+if __name__ == "__main__":
+    print(json.dumps(evaluate(), indent=2))

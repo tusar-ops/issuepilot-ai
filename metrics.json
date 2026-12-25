@@ -1,0 +1,40 @@
+{
+  "train": 189,
+  "test": 64,
+  "before_review": {
+    "bug": {
+      "precision": 0.6842105263157895,
+      "recall": 0.7878787878787878,
+      "f1-score": 0.7323943661971831,
+      "support": 33.0
+    },
+    "feature": {
+      "precision": 0.6,
+      "recall": 0.45,
+      "f1-score": 0.5142857142857142,
+      "support": 20.0
+    },
+    "question_or_nonbug": {
+      "precision": 0.2727272727272727,
+      "recall": 0.2727272727272727,
+      "f1-score": 0.2727272727272727,
+      "support": 11.0
+    },
+    "accuracy": 0.59375,
+    "macro avg": {
+      "precision": 0.5189792663476874,
+      "recall": 0.5035353535353535,
+      "f1-score": 0.5064691177367233,
+      "support": 64.0
+    },
+    "weighted avg": {
+      "precision": 0.587171052631579,
+      "recall": 0.59375,
+      "f1-score": 0.5852301307847083,
+      "support": 64.0
+    }
+  },
+  "threshold": 0.5,
+  "accepted": 23,
+  "correct": 18
+}

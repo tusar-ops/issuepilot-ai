@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IssuePilot AI</title>
+<style>
+body{background:#eef4f4;color:#163240;font:17px/1.55 system-ui;margin:0}
+main{max-width:38rem;margin:9vh auto;padding:1.6rem}
+small{font-weight:700;letter-spacing:.12em;color:#00695b}
+h1{font-size:clamp(2rem,7vw,3.4rem);letter-spacing:-.05em;margin:.3rem 0}
+form,output{display:block;background:white;border-radius:1rem;padding:1.4rem;margin:1rem 0}
+textarea{display:block;font:inherit;width:100%;box-sizing:border-box;border:1px solid #80959b;border-radius:.5rem;padding:.7rem;margin:.6rem 0 1rem}
+button{font:inherit;font-weight:600;color:white;background:#00695b;padding:.65rem 1.2rem;border:0;border-radius:.5rem;cursor:pointer}
+output{white-space:pre-line;border-left:5px solid #008678}
+output:empty{display:none}
+</style>
+<main>
+<small>LOCAL TRIAGE · V0.1</small>
+<h1>IssuePilot AI</h1>
+Try an English issue title. The model learned from Python Requests issues.
+<form>
+<label for="title">Issue title</label>
+<textarea id="title" rows="3" required maxlength="500" placeholder="Add support for custom headers"></textarea>
+<button>Suggest a label</button>
+</form>
+<output aria-live="polite"></output>
+Scores below 50% or unfamiliar vocabulary trigger human review. Scores can be wrong. No GitHub labels are changed.
+</main>
+<script>
+const form=document.querySelector('form'), result=document.querySelector('output');
+form.onsubmit=async event=>{
+  event.preventDefault();
+  const title=document.querySelector('textarea').value.trim();
+  if(!title){result.textContent='Enter a title.';return}
+  result.textContent='Checking…';
+  form.querySelector('button').disabled=true;
+  try{
+    const response=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})});
+    if(!response.ok) throw Error();
+    const data=await response.json();
+    const labels={bug:'Bug',feature:'Feature request',question_or_nonbug:'Question / not a bug'};
+    result.textContent=(labels[data.label]||'Human review needed')+
+      '\nTop score · '+(100*data.confidence).toFixed(2)+'%'+
+      (data.supporting_words.length?'\nSupporting words · '+data.supporting_words.join(', '):'');
+  }catch{result.textContent='Could not classify. Check the local server.'}
+  finally{form.querySelector('button').disabled=false}
+};
+</script>
+</html>
