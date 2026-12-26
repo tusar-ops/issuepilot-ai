@@ -36,6 +36,12 @@ button:disabled { cursor:wait; opacity:.65 }
 .examples { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 24px; font-size:.9rem }
 .row { flex-wrap:wrap }
 output { display:block; margin-top:24px; border-radius:14px; padding:18px; background:#eeebff; white-space:pre-line }
+output strong { display:block; font-size:1.2rem }
+output.review { background:#fff2d8; color:#643807 }
+output span { display:block; margin-top:6px }
+meter { display:block; width:100%; height:16px }
+details { margin-top:20px; font-size:.92rem; color:#49516e }
+summary { cursor:pointer; font-weight:650 }
 output:empty { display:none }
 footer { padding:22px 0; font-size:.9rem; color:#515b76; text-align:center }
 @media(max-width:740px) {
@@ -83,7 +89,12 @@ footer { padding:22px 0; font-size:.9rem; color:#515b76; text-align:center }
       <button type="submit">Suggest a label</button>
       <button type="reset" class="secondary">Reset</button>
     </div>
-    <output aria-live="polite"></output>
+    <output aria-live="polite" aria-atomic="true"></output>
+    <details>
+      <summary>How should I read the score?</summary>
+      <p>The score measures how strongly the model favors its top guess. Even a high score can be wrong. The model groups questions and reports marked “not a bug” together.</p>
+      <p>Supporting words pushed the guess toward that label. Check the full issue before deciding.</p>
+    </details>
   </form>
 </main>
 <footer>Runs locally on a model trained with Python Requests issues. No labels are applied.</footer>
@@ -95,6 +106,7 @@ const submit = document.querySelector('[type=submit]');
 const labels = {bug:'Bug', feature:'Feature request', question_or_nonbug:'Question / not a bug'};
 
 function clearResult() {
+  result.className = '';
   result.textContent = '';
 }
 
@@ -112,9 +124,28 @@ for (const button of document.querySelectorAll('[data-title]')) {
 }
 
 function showResult(data) {
-  const name = labels[data.label] || 'Human review needed';
-  result.textContent = name + '\nTop score · ' + (100 * data.confidence).toFixed(2) + '%' +
-    (data.supporting_words.length ? '\nSupporting words · ' + data.supporting_words.join(', ') : '');
+  const heading = document.createElement('strong');
+  heading.textContent = labels[data.label] || 'Human review needed';
+  result.classList.toggle('review', !data.label);
+
+  const explanation = document.createElement('span');
+  if (data.review_reason === 'no_known_words') {
+    explanation.textContent = 'No words matched the training vocabulary. Add the action and what happened.';
+    result.replaceChildren(heading, explanation);
+    return;
+  }
+
+  const score = document.createElement('span');
+  score.textContent = 'Top score · ' + (100 * data.confidence).toFixed(2) + '%';
+  const bar = document.createElement('meter');
+  bar.setAttribute('aria-label', 'Top model score');
+  bar.value = data.confidence;
+  if (data.review_reason === 'low_score') {
+    explanation.textContent = 'Below the ' + (100 * data.threshold) + '% cutoff. Add more detail or choose a label yourself.';
+  } else if (data.supporting_words.length) {
+    explanation.textContent = 'Supporting words · ' + data.supporting_words.join(', ');
+  }
+  result.replaceChildren(heading, score, bar, explanation);
 }
 
 form.onsubmit = async event => {
