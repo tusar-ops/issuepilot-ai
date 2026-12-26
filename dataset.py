@@ -26,11 +26,15 @@ def target(labels):
     return matches.pop() if len(matches) == 1 else None
 
 
+class SnapshotError(Exception):
+    """The required local snapshot is missing or damaged."""
+
+
 def load():
     if not CACHE.exists():
-        raise FileNotFoundError("Run python dataset.py first")
+        raise SnapshotError("Run python dataset.py first")
     if hashlib.sha256(CACHE.read_bytes()).hexdigest() != DIGEST:
-        raise ValueError("Wrong snapshot. Run python dataset.py again.")
+        raise SnapshotError("Wrong snapshot. Run python dataset.py again.")
     frame = pd.read_parquet(CACHE, columns=["title", "labels", "pull_request"])
     return prepare(frame)
 

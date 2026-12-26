@@ -5,9 +5,10 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from dataset import SnapshotError
 from model import predict, train
 
 app = FastAPI(title="IssuePilot AI", version="0.1.0", docs_url=None, redoc_url=None)
@@ -22,6 +23,11 @@ def get_model():
 class Issue(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     title: str = Field(min_length=1, max_length=500)
+
+
+@app.exception_handler(SnapshotError)
+async def setup_required(request, error):
+    return JSONResponse(status_code=503, content={"detail": str(error)})
 
 
 @app.get("/")
@@ -44,7 +50,7 @@ def main(arguments):
         parser.error("Supply a nonblank title of 1–500 characters.")
     try:
         print(json.dumps(classify(issue), indent=2))
-    except (FileNotFoundError, ValueError) as error:
+    except SnapshotError as error:
         raise SystemExit(str(error))
 
 

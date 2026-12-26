@@ -61,3 +61,12 @@ class Tests(unittest.TestCase):
         self.assertEqual(client.post("/predict", json={"title": "a"*500}).status_code, 200)
         for body in [{}, {"title": 5}, {"title": "test", "label": "bug"}]:
             self.assertEqual(client.post("/predict", json=body).status_code, 422)
+
+    def test_missing_snapshot_returns_setup_advice(self):
+        from unittest.mock import patch
+        from dataset import SnapshotError
+
+        with patch("app.get_model", side_effect=SnapshotError("Run python dataset.py first")):
+            response = client.post("/predict", json={"title": "custom"})
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("python dataset.py", response.json()["detail"])
