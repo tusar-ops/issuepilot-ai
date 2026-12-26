@@ -1,15 +1,22 @@
+import argparse
 import json
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from model import predict, train
 
 app = FastAPI(title="IssuePilot AI", version="0.1.0", docs_url=None, redoc_url=None)
-model, _, _ = train()
+
+
+@lru_cache(maxsize=1)
+def get_model():
+    """Train once, only after receiving a valid request."""
+    return train()[0]
 
 
 class Issue(BaseModel):
@@ -24,12 +31,22 @@ def home():
 
 @app.post("/predict")
 def classify(issue: Issue):
-    return predict(model, issue.title)
+    return predict(get_model(), issue.title)
+
+
+def main(arguments):
+    parser = argparse.ArgumentParser(description="Suggest a GitHub label locally.")
+    parser.add_argument("title", nargs="+", help="Issue title (1–500 characters)")
+    args = parser.parse_args(arguments)
+    try:
+        issue = Issue(title=" ".join(args.title))
+    except ValidationError:
+        parser.error("Supply a nonblank title of 1–500 characters.")
+    try:
+        print(json.dumps(classify(issue), indent=2))
+    except (FileNotFoundError, ValueError) as error:
+        raise SystemExit(str(error))
 
 
 if __name__ == "__main__":
-    from pydantic import ValidationError
-    try:
-        print(json.dumps(classify(Issue(title=" ".join(sys.argv[1:]))), indent=2))
-    except ValidationError:
-        sys.exit("Supply a title of 1–500 characters.")
+    main(sys.argv[1:])
