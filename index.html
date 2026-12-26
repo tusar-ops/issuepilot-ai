@@ -1,49 +1,114 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IssuePilot AI</title>
+<title>IssuePilot AI · Local triage</title>
 <style>
-body{background:#eef4f4;color:#163240;font:17px/1.55 system-ui;margin:0}
-main{max-width:38rem;margin:9vh auto;padding:1.6rem}
-small{font-weight:700;letter-spacing:.12em;color:#00695b}
-h1{font-size:clamp(2rem,7vw,3.4rem);letter-spacing:-.05em;margin:.3rem 0}
-form,output{display:block;background:white;border-radius:1rem;padding:1.4rem;margin:1rem 0}
-textarea{display:block;font:inherit;width:100%;box-sizing:border-box;border:1px solid #80959b;border-radius:.5rem;padding:.7rem;margin:.6rem 0 1rem}
-button{font:inherit;font-weight:600;color:white;background:#00695b;padding:.65rem 1.2rem;border:0;border-radius:.5rem;cursor:pointer}
-output{white-space:pre-line;border-left:5px solid #008678}
-output:empty{display:none}
+* { box-sizing:border-box }
+body { margin:0; background:#f2f4fb; color:#192342; font:16px/1.55 system-ui,sans-serif }
+header,main,footer { width:min(94%,1020px); margin:auto }
+header,.row { display:flex; align-items:center; justify-content:space-between; gap:12px }
+header { padding:26px 0 }
+.brand { display:flex; align-items:center; gap:10px; font-size:1.25rem; letter-spacing:-.04em }
+.icon { width:38px; padding:6px; border-radius:12px; background:#503ac9; color:white }
+.version { color:#5541b7; font-weight:700; font-size:.85rem }
+main { display:grid; grid-template-columns:37% 1fr; border-radius:26px; overflow:hidden;
+       box-shadow:0 16px 50px #27255514; background:white }
+.intro { position:relative; overflow:hidden; background:linear-gradient(155deg,#1d1b50,#4731a8); color:white }
+.intro,form { padding:clamp(22px,4vw,46px) }
+.intro p { color:#e6e4ff; max-width:33ch }
+.flight { display:block; width:100%; max-height:170px; margin-top:28px }
+small { font-weight:750; font-size:.77rem; letter-spacing:.13em; text-transform:uppercase; color:#90f2dc }
+h1 { font-size:clamp(2rem,3.6vw,2.85rem); line-height:1.1; letter-spacing:-.05em; margin:20px 0 }
+form { min-width:0 }
+label { font-weight:750; font-size:1.2rem }
+textarea { resize:vertical; display:block; width:100%; padding:16px; margin:12px 0 18px;
+           font:inherit; color:inherit; border:1px solid #939bb5; border-radius:12px; background:#fafbff }
+textarea::placeholder { color:#606983 }
+button { cursor:pointer; border:0; border-radius:10px; font:inherit; font-weight:650; padding:12px 20px;
+         background:#503ac9; color:white }
+button:hover { background:#392697 }
+button:disabled { cursor:wait; opacity:.65 }
+:focus-visible { outline:3px solid #2865be; outline-offset:3px }
+output { display:block; margin-top:24px; border-radius:14px; padding:18px; background:#eeebff; white-space:pre-line }
+output:empty { display:none }
+footer { padding:22px 0; font-size:.9rem; color:#515b76; text-align:center }
+@media(max-width:740px) {
+  main { grid-template-columns:1fr }
+  .flight { display:none }
+  .intro p { max-width:none; margin:0 }
+  header { padding:16px 4px }
+  h1 { margin:10px 0 }
+}
 </style>
+</head>
+<body>
+<header>
+  <strong class="brand">
+    <svg class="icon" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M2 14 30 2 18 30 14 18Z" fill="currentColor"/>
+      <path d="M14 18 26 6" stroke="#503ac9" stroke-width="2"/>
+    </svg>
+    IssuePilot AI
+  </strong>
+  <span class="version">Local · v0.2</span>
+</header>
 <main>
-<small>LOCAL TRIAGE · V0.1</small>
-<h1>IssuePilot AI</h1>
-Try an English issue title. The model learned from Python Requests issues.
-<form>
-<label for="title">Issue title</label>
-<textarea id="title" rows="3" required maxlength="500" placeholder="Add support for custom headers"></textarea>
-<button>Suggest a label</button>
-</form>
-<output aria-live="polite"></output>
-Scores below 50% or unfamiliar vocabulary trigger human review. Scores can be wrong. No GitHub labels are changed.
+  <section class="intro">
+    <small>Issue triage</small>
+    <h1>Find a label for your issue.</h1>
+    <p>Check an English title for a bug, feature request or question. You decide what goes on GitHub.</p>
+    <svg class="flight" viewBox="0 0 290 168" aria-hidden="true">
+      <path d="M6 135 C100 183 170 69 92 70 S102 186 218 49" fill="none" stroke="#b9afff" stroke-width="3" stroke-dasharray="6 7"/>
+      <circle cx="8" cy="135" r="7" fill="#95f2dc"/>
+      <path d="M154 31 281 6 201 95 198 56Z" fill="#f9faff"/>
+      <path d="M198 56 281 6 187 47 181 77Z" fill="#93ebd9"/>
+      <path d="M181 77 198 56 199 69Z" fill="#9585f3"/>
+    </svg>
+  </section>
+  <form>
+    <label for="title">Issue title</label>
+    <textarea id="title" rows="4" maxlength="500" required placeholder="What happened, or what would you like to add?"></textarea>
+    <button type="submit">Suggest a label</button>
+    <output aria-live="polite"></output>
+  </form>
 </main>
+<footer>Runs locally on a model trained with Python Requests issues. No labels are applied.</footer>
 <script>
-const form=document.querySelector('form'), result=document.querySelector('output');
-form.onsubmit=async event=>{
+const form = document.querySelector('form');
+const field = document.querySelector('#title');
+const result = document.querySelector('output');
+const submit = document.querySelector('[type=submit]');
+const labels = {bug:'Bug', feature:'Feature request', question_or_nonbug:'Question / not a bug'};
+
+function showResult(data) {
+  const name = labels[data.label] || 'Human review needed';
+  result.textContent = name + '\nTop score · ' + (100 * data.confidence).toFixed(2) + '%' +
+    (data.supporting_words.length ? '\nSupporting words · ' + data.supporting_words.join(', ') : '');
+}
+
+form.onsubmit = async event => {
   event.preventDefault();
-  const title=document.querySelector('textarea').value.trim();
-  if(!title){result.textContent='Enter a title.';return}
-  result.textContent='Checking…';
-  form.querySelector('button').disabled=true;
-  try{
-    const response=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})});
-    if(!response.ok) throw Error();
-    const data=await response.json();
-    const labels={bug:'Bug',feature:'Feature request',question_or_nonbug:'Question / not a bug'};
-    result.textContent=(labels[data.label]||'Human review needed')+
-      '\nTop score · '+(100*data.confidence).toFixed(2)+'%'+
-      (data.supporting_words.length?'\nSupporting words · '+data.supporting_words.join(', '):'');
-  }catch{result.textContent='Could not classify. Check the local server.'}
-  finally{form.querySelector('button').disabled=false}
+  const title = field.value.trim();
+  if (!title) {
+    result.textContent = 'Enter a title.';
+    return;
+  }
+  result.textContent = 'Checking…';
+  submit.disabled = true;
+  try {
+    const response = await fetch('/predict', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title})
+    });
+    if (!response.ok) throw Error();
+    showResult(await response.json());
+  } catch {
+    result.textContent = 'Could not classify. Check the local server.';
+  } finally {
+    submit.disabled = false;
+  }
 };
 </script>
+</body>
 </html>

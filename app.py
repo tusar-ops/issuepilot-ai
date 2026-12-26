@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from dataset import SnapshotError
 from model import predict, train
 
-app = FastAPI(title="IssuePilot AI", version="0.1.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="IssuePilot AI", version="0.2.0", docs_url=None, redoc_url=None)
 
 
 @lru_cache(maxsize=1)
