@@ -1,6 +1,7 @@
 """Fetch only when explicitly invoked. Never publish the local cache."""
 import hashlib
 from pathlib import Path
+from urllib.error import URLError
 from urllib.request import urlopen
 
 import pandas as pd
@@ -38,10 +39,23 @@ def load():
     return valid[valid.text != ""].drop_duplicates("text", keep=False)[["text", "label"]]
 
 
-if __name__ == "__main__":
+def ensure_snapshot():
+    """Reuse the verified snapshot offline. Replace it only after verification."""
+    if CACHE.exists() and hashlib.sha256(CACHE.read_bytes()).hexdigest() == DIGEST:
+        return "Using verified local data."
     with urlopen(URL, timeout=90) as response:
         data = response.read()
     if hashlib.sha256(data).hexdigest() != DIGEST:
-        raise SystemExit("Unexpected file. Cache unchanged.")
-    CACHE.write_bytes(data)
+        raise ValueError("Unexpected download. Cache unchanged.")
+    temporary = CACHE.with_suffix(".parquet.part")
+    temporary.write_bytes(data)
+    temporary.replace(CACHE)
+    return "Downloaded and verified data."
+
+
+if __name__ == "__main__":
+    try:
+        print(ensure_snapshot())
+    except (URLError, OSError, ValueError) as error:
+        raise SystemExit(f"Setup failed ({error}). Check network and disk, then retry python dataset.py.")
     print(load().label.value_counts())
