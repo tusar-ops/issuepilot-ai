@@ -3,7 +3,7 @@ import json
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report
+from sklearn.metrics import classification_report, confusion_matrix
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
 
@@ -46,12 +46,28 @@ def predict(model, title):
 
 def evaluate():
     model, rows, test = train()
-    report = classification_report(test.label, model.predict(test.text),
+    predictions = model.predict(test.text)
+    labels = model.classes_.tolist()
+    report = classification_report(test.label, predictions, labels=labels,
                                    output_dict=True, zero_division=0)
-    accepted = [p["label"] == y for title, y in zip(test.text, test.label)
-                if (p := predict(model, title))["label"] is not None]
+    matrix = confusion_matrix(test.label, predictions, labels=labels)
+    accepted = 0
+    correct = 0
+    reviews = {"no_known_words": 0, "low_score": 0}
+    for title, actual in zip(test.text, test.label):
+        result = predict(model, title)
+        if result["label"] is None:
+            reviews[result["review_reason"]] += 1
+        else:
+            accepted += 1
+            if result["label"] == actual:
+                correct += 1
+
     return dict(train=len(rows), test=len(test), before_review=report,
-                threshold=THRESHOLD, accepted=len(accepted), correct=sum(accepted))
+                threshold=THRESHOLD, accepted=accepted, correct=correct,
+                labels=labels, confusion_matrix=matrix.tolist(), reviews=reviews,
+                coverage=accepted / len(test),
+                accepted_accuracy=correct / accepted if accepted else None)
 
 
 if __name__ == "__main__":

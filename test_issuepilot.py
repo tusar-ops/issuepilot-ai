@@ -70,3 +70,14 @@ class Tests(unittest.TestCase):
             response = client.post("/predict", json={"title": "custom"})
             self.assertEqual(response.status_code, 503)
             self.assertIn("python dataset.py", response.json()["detail"])
+
+    def test_evaluation_accounting(self):
+        from model import evaluate
+
+        report = evaluate()
+        matrix = report["confusion_matrix"]
+        for label, row in zip(report["labels"], matrix):
+            self.assertEqual(sum(row), report["before_review"][label]["support"])
+        self.assertEqual(sum(map(sum, matrix)), report["test"])
+        self.assertEqual(sum(report["reviews"].values()) + report["accepted"], report["test"])
+        self.assertLessEqual(report["correct"], report["accepted"])
