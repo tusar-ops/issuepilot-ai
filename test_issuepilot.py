@@ -47,3 +47,17 @@ class Tests(unittest.TestCase):
         result = client.post("/predict", json={"title": "custom"}).json()
         self.assertLess(result["confidence"], 0.5)
         self.assertIsNone(result["label"])
+
+    def test_review_explanations(self):
+        for title, reason in [("[Bug]", "no_known_words"), ("custom", "low_score"),
+                              ("Add support for custom headers", None)]:
+            with self.subTest(title=title):
+                result = client.post("/predict", json={"title": title}).json()
+                self.assertEqual(result["review_reason"], reason)
+                self.assertEqual(result["threshold"], 0.5)
+                self.assertEqual(result["label"] is None, reason is not None)
+
+    def test_title_boundaries(self):
+        self.assertEqual(client.post("/predict", json={"title": "a"*500}).status_code, 200)
+        for body in [{}, {"title": 5}, {"title": "test", "label": "bug"}]:
+            self.assertEqual(client.post("/predict", json=body).status_code, 422)

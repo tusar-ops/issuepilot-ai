@@ -33,8 +33,14 @@ def predict(model, title):
     contributions = [(value * weights[i], str(names[i]))
                      for i, value in zip(row.indices, row.data) if weights[i] > 0]
     words = [word for _, word in sorted(contributions, reverse=True)[:3]]
-    accept = row.nnz > 0 and score >= THRESHOLD
+    reason = None
+    if row.nnz == 0:
+        reason = "no_known_words"
+    elif score < THRESHOLD:
+        reason = "low_score"
+    accept = reason is None
     return {"label": str(classifier.classes_[best]) if accept else None,
+            "review_reason": reason, "threshold": THRESHOLD,
             "confidence": score, "supporting_words": words if accept else []}
 
 
