@@ -34,3 +34,23 @@ class SnapshotTests(unittest.TestCase):
         self.download.return_value.__enter__.return_value.read.return_value = b"valid"
         dataset.ensure_snapshot()
         self.assertEqual(self.cache.read_bytes(), b"valid")
+
+
+class PreparationTests(unittest.TestCase):
+    def test_only_eligible_unique_titles_reach_the_model(self):
+        import pandas as pd
+
+        bug = [{"name": "Bug"}]
+        feature = [{"name": "Feature Request"}]
+        frame = pd.DataFrame([
+            ("[Bug] Same title", bug, None),
+            ("Same TITLE!", feature, None),
+            ("Mixed tags", feature + bug, None),
+            ("Pull request", feature, {"url": "example"}),
+            ("No label", [], None),
+            (None, bug, None),
+            ("[Bug]", bug, None),
+            ("Real issue", feature, None),
+        ], columns=["title", "labels", "pull_request"])
+        self.assertEqual(dataset.prepare(frame).to_dict("records"),
+                         [{"text": "real issue", "label": "feature"}])

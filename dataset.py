@@ -32,6 +32,11 @@ def load():
     if hashlib.sha256(CACHE.read_bytes()).hexdigest() != DIGEST:
         raise ValueError("Wrong snapshot. Run python dataset.py again.")
     frame = pd.read_parquet(CACHE, columns=["title", "labels", "pull_request"])
+    return prepare(frame)
+
+
+def prepare(frame):
+    """Keep unique, labeled issue titles and exclude pull requests."""
     issues = frame[frame.pull_request.isna()].copy()
     issues["label"] = issues.labels.map(target)
     issues["text"] = issues.title.fillna("").map(clean)
