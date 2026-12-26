@@ -78,8 +78,11 @@ footer { padding:22px 0; font-size:.9rem; color:#515b76; text-align:center }
     </svg>
   </section>
   <form>
-    <label for="title">Issue title</label>
-    <textarea id="title" rows="4" maxlength="500" required placeholder="What happened, or what would you like to add?"></textarea>
+    <div class="row">
+      <label for="title">Issue title</label>
+      <span id="count">0 / 500</span>
+    </div>
+    <textarea id="title" aria-describedby="count" rows="4" maxlength="500" required placeholder="What happened, or what would you like to add?"></textarea>
     <div class="examples" role="group" aria-label="Example titles">
       Try an example
       <button class="secondary" type="button" data-title="Add support for custom headers">New feature</button>
@@ -105,13 +108,19 @@ const result = document.querySelector('output');
 const submit = document.querySelector('[type=submit]');
 const labels = {bug:'Bug', feature:'Feature request', question_or_nonbug:'Question / not a bug'};
 
+// Editing the title invalidates any response still on its way.
+let revision = 0;
 function clearResult() {
+  revision++;
+  document.querySelector('#count').textContent = field.value.length + ' / ' + field.maxLength;
+  field.removeAttribute('aria-invalid');
   result.className = '';
   result.textContent = '';
 }
 
 field.oninput = clearResult;
 form.onreset = () => {
+  field.value = "";
   clearResult();
   field.focus();
 };
@@ -150,22 +159,36 @@ function showResult(data) {
 
 form.onsubmit = async event => {
   event.preventDefault();
+  clearResult();
+  const current = revision;
   const title = field.value.trim();
   if (!title) {
-    result.textContent = 'Enter a title.';
+    field.setAttribute('aria-invalid', 'true');
+    field.focus();
+    result.textContent = 'Enter a title with more than spaces.';
     return;
   }
   result.textContent = 'Checking…';
   submit.disabled = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
     const response = await fetch('/predict', {
-      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title})
+      signal:controller.signal, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title})
     });
-    if (!response.ok) throw Error();
-    showResult(await response.json());
+    const data = await response.json();
+    if (current !== revision) return;
+    if (response.status === 503) {
+      result.textContent = data.detail;
+    } else if (response.ok) {
+      showResult(data);
+    } else {
+      result.textContent = 'Check the title and try again.';
+    }
   } catch {
-    result.textContent = 'Could not classify. Check the local server.';
+    if (current === revision) result.textContent = 'Could not classify. Check the local server.';
   } finally {
+    clearTimeout(timeout);
     submit.disabled = false;
   }
 };
