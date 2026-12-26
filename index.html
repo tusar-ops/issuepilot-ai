@@ -31,6 +31,10 @@ button { cursor:pointer; border:0; border-radius:10px; font:inherit; font-weight
 button:hover { background:#392697 }
 button:disabled { cursor:wait; opacity:.65 }
 :focus-visible { outline:3px solid #2865be; outline-offset:3px }
+.secondary { color:#4434ad; background:#eeebff; padding:10px 14px; font-size:.94rem }
+.secondary:hover { background:#ded8ff }
+.examples { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 24px; font-size:.9rem }
+.row { flex-wrap:wrap }
 output { display:block; margin-top:24px; border-radius:14px; padding:18px; background:#eeebff; white-space:pre-line }
 output:empty { display:none }
 footer { padding:22px 0; font-size:.9rem; color:#515b76; text-align:center }
@@ -70,7 +74,15 @@ footer { padding:22px 0; font-size:.9rem; color:#515b76; text-align:center }
   <form>
     <label for="title">Issue title</label>
     <textarea id="title" rows="4" maxlength="500" required placeholder="What happened, or what would you like to add?"></textarea>
-    <button type="submit">Suggest a label</button>
+    <div class="examples" role="group" aria-label="Example titles">
+      Try an example
+      <button class="secondary" type="button" data-title="Add support for custom headers">New feature</button>
+      <button class="secondary" type="button" data-title="custom">Short title</button>
+    </div>
+    <div class="row">
+      <button type="submit">Suggest a label</button>
+      <button type="reset" class="secondary">Reset</button>
+    </div>
     <output aria-live="polite"></output>
   </form>
 </main>
@@ -81,6 +93,23 @@ const field = document.querySelector('#title');
 const result = document.querySelector('output');
 const submit = document.querySelector('[type=submit]');
 const labels = {bug:'Bug', feature:'Feature request', question_or_nonbug:'Question / not a bug'};
+
+function clearResult() {
+  result.textContent = '';
+}
+
+field.oninput = clearResult;
+form.onreset = () => {
+  clearResult();
+  field.focus();
+};
+for (const button of document.querySelectorAll('[data-title]')) {
+  button.onclick = () => {
+    field.value = button.dataset.title;
+    clearResult();
+    field.focus();
+  };
+}
 
 function showResult(data) {
   const name = labels[data.label] || 'Human review needed';
